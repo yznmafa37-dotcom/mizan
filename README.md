@@ -37,4 +37,4 @@ Brython is loaded from the internet, so the computer needs a connection.
 
 ## Tools
 
-Python, Brython (Python for the web). Claude (AI) helped design the website and with the code.
+Python, Brython (Python for the web).

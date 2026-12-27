@@ -314,7 +314,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 <footer>
  <div class="wrap">
   <span>Mizan · Python Capstone Project · Python Programming and Computational Thinking</span>
-  <span>Logic in Python (app.py, runs with Brython) · Interface designed with Claude</span>
+  <span>Logic in Python (app.py, runs with Brython)</span>
  </div>
 </footer>
 
@@ -758,7 +758,7 @@ window.mizanStarted()
       await loadScript(PY_URL + "brython_stdlib.js");
       step(2, "Starting app.py");
       // On a normal website app.py is read from its own file.
-      // Where it cannot be read (opened from a folder, or inside Claude) the copy in this page is used.
+      // Where it cannot be read (opened from a folder, or inside a preview) the copy in this page is used.
       let source = $("app-py").textContent;
       try {
         // When front_End.py starts the site on a computer, it says its own file name (?code=...)
