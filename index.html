@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mizan salary planner</title>
+<meta name="claude:search" content="Mizan is a salary budget planner website for a Python capstone project, with all of its logic written in Python and running in the browser. You enter a monthly salary to see it split into 60% needs, 25% entertainment and 15% savings, work out how many months a savings goal takes, check purchases as needs or wants against the right budget, and read a monthly summary. It has a green banner, simple progress bars and a view of the Python code, like a budgeting app or a 50/30/20 rule calculator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f2eb);--mute:light-dark(#56616b,#9db3a7);
+--line:light-dark(#dde6e1,#1c3328);--mist:light-dark(#eafaf2,#0d2018);--card:light-dark(#ffffff,#0b1a12);
+--band:light-dark(#00a862,#0d5a37);--band-ink:light-dark(#0b0b10,#eafff4);
+--deep:light-dark(#0b0b10,#03100a);--deep-ink:#eafff4;--deep-mute:#9db3a7;--deep-line:#22342b;
+--green:light-dark(#00804c,#3ddc97);--need:light-dark(#2747c9,#8aa0ff);--fun:light-dark(#d9580a,#ff9a52);--save:light-dark(#00a862,#3ddc97);
+--bad:light-dark(#b3261e,#ff8a80);--bad-bg:light-dark(#fdecea,#2b1411);--ok-bg:light-dark(#e3f8ee,#0f2a1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.01em}
+h3{font-size:20px}
+p{margin:0}
+button,input{font:inherit}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--save);outline-offset:2px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:16px;padding:8px max(5vw,16px);max-width:none}
+.brand{display:flex;align-items:center;gap:10px;font:600 22px "Space Grotesk",sans-serif;color:var(--ink);text-decoration:none;flex:none}
+.brand svg{width:34px;height:34px}
+nav{display:flex;gap:2px;margin-inline-start:auto}
+nav a{padding:10px 12px;border-radius:999px;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav a:hover{color:var(--ink);background:var(--mist)}
+.py{display:flex;align-items:center;gap:8px;flex:none;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;background:var(--mist);color:var(--mute);min-height:34px}
+.py .ring{width:46px;height:6px;border-radius:9px;background:var(--line);overflow:hidden}
+.py .ring i{display:block;height:100%;width:0;background:var(--save)}
+.py b{width:9px;height:9px;border-radius:50%;background:var(--save);display:none}
+body.ready .py{color:var(--green)}body.ready .py .ring{display:none}body.ready .py b{display:block}
+body.failed .py{background:var(--bad-bg);color:var(--bad)}body.failed .py .ring{display:none}
+
+/* hero */
+.hero{background:var(--band);color:var(--band-ink)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,64px);align-items:center}
+.hero h1{font-size:clamp(48px,7vw,84px);letter-spacing:-.025em}
+.hero .sub{font:500 clamp(21px,2.4vw,28px)/1.2 "Space Grotesk",sans-serif;margin-top:8px}
+.hero .lead{margin-top:18px;max-width:44ch;font-size:17px}
+.rule{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.rule span{border:1.5px solid var(--band-ink);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px}
+.card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,2.4vw,26px)}
+.hero .card{border:0;box-shadow:0 26px 50px -26px rgba(0,40,20,.6)}
+
+/* forms */
+form{display:grid;gap:14px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+input[type=number],input[type=text]{width:100%;min-height:50px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px}
+input:focus{border-color:var(--save)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 20px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:inherit;border-color:currentColor}
+fieldset:disabled .btn,.btn:disabled{opacity:.45;cursor:wait}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:58px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;text-align:center;padding:6px}
+.seg label small{font-weight:500;color:var(--mute);font-size:13px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){border-color:var(--ink);background:var(--mist)}
+.seg label:has(input:focus-visible){outline:3px solid var(--save);outline-offset:2px}
+.msg{display:none;border-radius:12px;padding:13px 16px;font-size:15px}
+.msg.show{display:block}
+.msg strong{display:block;font:600 18px/1.25 "Space Grotesk",sans-serif;margin-bottom:2px}
+.msg.ok{background:var(--ok-bg);color:var(--green)}
+.msg.bad{background:var(--bad-bg);color:var(--bad)}
+
+/* budget split */
+.label{font-size:14px;color:var(--mute);font-weight:500}
+.big{font:600 clamp(36px,5vw,54px)/1 "Space Grotesk",sans-serif;margin:6px 0 16px;font-variant-numeric:tabular-nums}
+.stackbar{display:flex;height:22px;border-radius:999px;overflow:hidden;gap:3px}
+.stackbar i{display:block;height:100%}
+.needs{background:var(--need)}.entertainment{background:var(--fun)}.savings{background:var(--save)}
+.cats{display:grid;gap:12px;margin-top:18px}
+.cat{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.dot{width:14px;height:14px;border-radius:4px}
+.cat em{font-style:normal;color:var(--mute);font-weight:600}
+.cat small{display:block;color:var(--mute);font-size:13px}
+.amt{font-variant-numeric:tabular-nums;font-weight:600;text-align:end}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+.top-gap{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+
+/* sections */
+.head{margin-bottom:26px;max-width:62ch}
+.head p{color:var(--mute);margin-top:10px;font-size:17px}
+.grid2{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px;align-items:start}
+.mist{background:var(--mist)}
+.mist .card{border-color:transparent}
+
+/* goal */
+.months{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.months b{font:600 clamp(64px,9vw,104px)/.9 "Space Grotesk",sans-serif;color:var(--green)}
+.months span{font:600 clamp(22px,3vw,30px) "Space Grotesk",sans-serif}
+.gsum{color:var(--mute);margin:10px 0 18px}
+.mrow{display:grid;grid-template-columns:72px minmax(0,1fr) 92px;gap:12px;align-items:center;font-size:14px;padding:4px 0}
+.mrow b{text-align:end;font-variant-numeric:tabular-nums}
+.mrow.done b,.mrow.done span:first-child{color:var(--green);font-weight:700}
+.track{display:block;height:12px;border-radius:999px;background:var(--mist);overflow:hidden}
+.track i{display:block;height:100%;border-radius:999px;background:var(--save)}
+.mist .track{background:var(--bg)}
+.track i.needs{background:var(--need)}.track i.entertainment{background:var(--fun)}
+.gap{color:var(--mute);padding-inline-start:84px;line-height:1}
+
+/* purchases */
+.lefts{display:grid;gap:16px}
+.line{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px;margin-bottom:6px}
+.line span{font-variant-numeric:tabular-nums;color:var(--mute)}
+.lockword{font-size:12px;font-weight:700;color:var(--green);background:var(--ok-bg);border-radius:999px;padding:2px 8px;margin-inline-start:4px;vertical-align:2px}
+.lock{display:flex;gap:12px;align-items:flex-start;background:var(--mist);border-radius:14px;padding:14px 16px;margin-top:18px;font-size:15px}
+.lock svg{flex:none;width:22px;height:22px;margin-top:1px;color:var(--green)}
+
+/* summary */
+.deep{background:var(--deep);color:var(--deep-ink)}
+.deep .head p{color:var(--deep-mute)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.tot{border:1px solid var(--deep-line);border-radius:16px;padding:16px}
+.tot span{display:block;color:var(--deep-mute);font-size:14px}
+.tot b{font:600 clamp(22px,2.8vw,30px)/1.2 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.tot:nth-child(3){background:#00a862;border-color:#00a862;color:#04150c}.tot:nth-child(3) span{color:#04150c}
+.deep h3{margin-bottom:10px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--deep-line)}
+.list .nm{font-weight:600}
+.list .pr{font-variant-numeric:tabular-nums;font-weight:600}
+.list .meta{color:var(--deep-mute);font-size:14px}
+.list .empty{display:block;color:var(--deep-mute)}
+.deep .cat{padding:10px 0;border-bottom:1px solid var(--deep-line)}
+.deep .needs{background:#8aa0ff}.deep .entertainment{background:#ff9a52}.deep .savings{background:#3ddc97}
+.deep .btn{background:var(--deep-ink);color:#0b0b10;border-color:var(--deep-ink);margin-top:18px}
+
+/* python */
+.fns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.fn{border:1px solid var(--line);border-radius:16px;padding:16px}
+.fn code{font:500 14px "JetBrains Mono",monospace;color:var(--green);display:block;margin-bottom:6px;overflow-wrap:anywhere}
+.fn p{color:var(--mute);font-size:15px}
+.fn .same{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--ok-bg);color:var(--green)}
+.fn .web{background:var(--mist);color:var(--mute)}
+details{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+summary{cursor:pointer;font-weight:600;padding:16px 18px;min-height:44px}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 18px 12px;color:var(--mute);font-size:14px}
+.codebar .btn{min-height:44px;padding:0 16px}
+pre{margin:0;overflow-x:auto;background:var(--deep);color:var(--deep-ink);padding:18px;font:500 13px/1.6 "JetBrains Mono",monospace;max-height:520px;font-variant-ligatures:none}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px;padding:22px max(5vw,16px)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+
+@media(max-width:900px){
+ .hero .wrap,.grid2{grid-template-columns:minmax(0,1fr)}
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fns{grid-template-columns:minmax(0,1fr)}
+ nav{display:none}
+ .py{margin-inline-start:auto}
+}
+@media(max-width:420px){.row{grid-template-columns:minmax(0,1fr)}.mrow{grid-template-columns:62px minmax(0,1fr) 84px;gap:8px}.gap{padding-inline-start:70px}}
+@media(prefers-reduced-motion:no-preference){.track i,.py .ring i{transition:width .35s ease}}
+</style>
+</head>
+<body>
+
+<header class="top">
+ <div class="wrap">
+  <a class="brand" href="#split" aria-label="Mizan, back to the top">
+   <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#00a862"/><path d="M20 9v21M12 30h16M9 14h22" stroke="#0b0b10" stroke-width="2.6" stroke-linecap="round"/><path d="M9 14l-4 9h8zM31 14l-4 9h8z" fill="#0b0b10"/></svg>
+   <span>Mizan</span>
+  </a>
+  <nav aria-label="Sections">
+   <a href="#split">Salary split</a>
+   <a href="#goal">Savings goal</a>
+   <a href="#purchases">Purchases</a>
+   <a href="#summary">Summary</a>
+   <a href="#python">The Python</a>
+  </nav>
+  <div class="py" role="status" aria-live="polite"><b></b><span class="ring"><i id="py-bar"></i></span><span id="py-status">Loading Python…</span></div>
+ </div>
+</header>
+
+<main>
+<section class="hero band" id="split">
+ <div class="wrap">
+  <div>
+   <h1>Mizan</h1>
+   <p class="sub">Smart Salary Budget Planner</p>
+   <p class="lead">Plan every riyal before you spend it. Enter your salary, check each purchase as a need or a want, and keep your savings safe. Every number here is worked out by our Python code.</p>
+   <div class="rule"><span>60% Needs</span><span>25% Entertainment</span><span>15% Savings</span></div>
+  </div>
+  <div class="card">
+   <form id="f-salary" novalidate>
+    <fieldset disabled>
+     <div class="row">
+      <label for="salary">Monthly salary (SAR)<input id="salary" type="number" inputmode="decimal" step="any" value="8000" autocomplete="off"></label>
+      <button class="btn" type="submit">Split my salary</button>
+     </div>
+     <div class="msg" id="m-salary" role="alert"></div>
+    </fieldset>
+   </form>
+   <div class="top-gap">
+    <span class="label">Your budget this month</span>
+    <div class="big" id="split-salary">8,000 SAR</div>
+    <div class="stackbar" id="split-bar"><i class="needs" style="width:60%"></i><i class="entertainment" style="width:25%"></i><i class="savings" style="width:15%"></i></div>
+    <div class="cats" id="split-rows"><div class="cat"><span class="dot needs"></span><span><b>Needs</b> <em>60%</em><small>Bills, food, rent and transport</small></span><span class="amt">4,800 SAR</span></div><div class="cat"><span class="dot entertainment"></span><span><b>Entertainment</b> <em>25%</em><small>Outings, games and fun shopping</small></span><span class="amt">2,000 SAR</span></div><div class="cat"><span class="dot savings"></span><span><b>Savings</b> <em>15%</em><small>Locked: no purchase can use it</small></span><span class="amt">1,200 SAR</span></div></div>
+    <p class="sample">Sample month: 8,000 SAR salary and three purchases. Type your own numbers to try it.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="goal">
+ <div class="wrap">
+  <div class="head">
+   <h2>How long until your goal?</h2>
+   <p>Enter what you are saving for. Mizan divides it by your monthly savings and rounds up, so you know the real number of months.</p>
+  </div>
+  <div class="grid2">
+   <form id="f-goal" class="card" novalidate>
+    <fieldset disabled>
+     <label for="goal-amount">Savings goal (SAR)<input id="goal-amount" type="number" inputmode="decimal" step="any" value="6000" autocomplete="off"></label>
+     <button class="btn" type="submit">Calculate months</button>
+     <div class="msg" id="m-goal" role="alert"></div>
+    </fieldset>
+   </form>
+   <div class="card">
+    <span class="label">You need</span>
+    <div class="months"><b id="g-months">5</b><span id="g-word">months</span></div>
+    <p class="gsum" id="g-sum">6,000 SAR ÷ 1,200 SAR a month = exactly 5</p>
+    <div id="g-rows"><div class="mrow"><span>Month 1</span><span class="track"><i style="width:20.0%"></i></span><b>1,200 SAR</b></div><div class="mrow"><span>Month 2</span><span class="track"><i style="width:40.0%"></i></span><b>2,400 SAR</b></div><div class="mrow"><span>Month 3</span><span class="track"><i style="width:60.0%"></i></span><b>3,600 SAR</b></div><div class="mrow"><span>Month 4</span><span class="track"><i style="width:80.0%"></i></span><b>4,800 SAR</b></div><div class="mrow done"><span>Month 5</span><span class="track"><i style="width:100.0%"></i></span><b>6,000 SAR</b></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band mist" id="purchases">
+ <div class="wrap">
+  <div class="head">
+   <h2>Check a purchase before you buy</h2>
+   <p>A need is paid from Needs and a want from Entertainment. If that budget does not have enough money, the purchase is blocked, and your savings are never touched.</p>
+  </div>
+  <div class="grid2">
+   <form id="f-buy" class="card" novalidate>
+    <fieldset disabled>
+     <label for="item">Item name<input id="item" type="text" autocomplete="off" placeholder="For example: Groceries"></label>
+     <label for="price">Price (SAR)<input id="price" type="number" inputmode="decimal" step="any" autocomplete="off" placeholder="350"></label>
+     <div class="seg" role="radiogroup" aria-label="Need or want">
+      <label><input type="radio" name="type" id="t-need" value="need" checked>Need<small>from Needs</small></label>
+      <label><input type="radio" name="type" id="t-want" value="want">Want<small>from Entertainment</small></label>
+     </div>
+     <button class="btn" type="submit">Check purchase</button>
+     <div class="msg show ok" id="m-buy" role="status"><strong>Approved! Entertainment left: 1,940 SAR</strong>Cinema tickets · 60 SAR · want</div>
+    </fieldset>
+   </form>
+   <div class="card">
+    <h3 style="margin-bottom:16px">Money left</h3>
+    <div class="lefts" id="p-left"><div class="left"><div class="line"><b>Needs</b><span>4,450 SAR of 4,800 SAR</span></div><div class="track"><i class="needs" style="width:92.7%"></i></div></div><div class="left"><div class="line"><b>Entertainment</b><span>1,940 SAR of 2,000 SAR</span></div><div class="track"><i class="entertainment" style="width:97.0%"></i></div></div><div class="left"><div class="line"><b>Savings <span class="lockword">locked</span></b><span>1,200 SAR of 1,200 SAR</span></div><div class="track"><i class="savings" style="width:100.0%"></i></div></div></div>
+    <div class="lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><span>Savings stay locked. Purchases can only use Needs or Entertainment.</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band deep" id="summary">
+ <div class="wrap">
+  <div class="head">
+   <h2>Monthly summary</h2>
+   <p>Everything you bought this month and the money left in each budget.</p>
+  </div>
+  <div class="tiles" id="s-tiles"><div class="tot"><span>Salary</span><b>8,000 SAR</b></div><div class="tot"><span>Spent</span><b>410 SAR</b></div><div class="tot"><span>Savings kept</span><b>1,200 SAR</b></div><div class="tot"><span>Purchases made</span><b>2</b></div></div>
+  <div class="grid2">
+   <div>
+    <h3>You bought</h3>
+    <ul class="list" id="s-items"><li><span class="nm">Groceries</span><span class="pr">350 SAR</span><span class="meta">from Needs</span></li><li><span class="nm">Cinema tickets</span><span class="pr">60 SAR</span><span class="meta">from Entertainment</span></li></ul>
+   </div>
+   <div>
+    <h3>Money left</h3>
+    <div id="s-left"><div class="cat"><span class="dot needs"></span><b>Needs</b><span class="amt">4,450 SAR</span></div><div class="cat"><span class="dot entertainment"></span><b>Entertainment</b><span class="amt">1,940 SAR</span></div><div class="cat"><span class="dot savings"></span><b>Savings</b><span class="amt">1,200 SAR</span></div></div>
+    <button class="btn" type="button" id="new-month" disabled>Start a new month</button>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="python">
+ <div class="wrap">
+  <div class="head">
+   <h2>The Python behind this page</h2>
+   <p>All the logic of this website is in our Python file app.py. It runs inside your browser with Brython (Python for the web) and uses the same rules as our program project.py. A few lines of JavaScript only start Python.</p>
+  </div>
+  <div class="fns">
+   <div class="fn"><code>split_salary()</code><p>Splits the salary into 60% Needs, 25% Entertainment and 15% Savings.</p><span class="same">Same as project.py</span></div>
+   <div class="fn"><code>months_to_goal()</code><p>Divides the goal by the monthly savings and rounds up.</p><span class="same">Same as project.py</span></div>
+   <div class="fn"><code>make_purchase()</code><p>A need goes to Needs and a want to Entertainment. It blocks the purchase if there is not enough money.</p><span class="same">Same rules as project.py</span></div>
+   <div class="fn"><code>show_budget() · show_goal() · show_purchases() · show_summary()</code><p>Draw each part of this page with the latest numbers.</p><span class="same web">Website only</span></div>
+   <div class="fn"><code>on_salary() · on_goal() · on_buy()</code><p>Run when you press a button, read the form and check the numbers.</p><span class="same web">Website only</span></div>
+   <div class="fn"><code>save() · load()</code><p>Remember your numbers in this browser for your next visit.</p><span class="same web">Website only</span></div>
+  </div>
+  <details>
+   <summary>Show app.py</summary>
+   <div class="codebar"><span id="code-note">The Python file this page is running</span><button class="btn ghost" type="button" id="copy">Copy code</button></div>
+   <pre><code id="code">Loading app.py…</code></pre>
+  </details>
+ </div>
+</section>
+</main>
+
+<footer>
+ <div class="wrap">
+  <span>Mizan · Python Capstone Project · Python Programming and Computational Thinking</span>
+  <span>Logic in Python (app.py, runs with Brython) · Interface designed with Claude</span>
+ </div>
+</footer>
+
+<script type="text/plain" id="app-py">
+# Mizan website - all the logic of this page is written in Python.
+# It follows the same rules as our program project.py:
+# 60% Needs, 25% Entertainment, 15% Savings, and the savings are never spent.
+
+import math
+import json
+import html
+
+WEBSITE = "https://yznmafa37-dotcom.github.io/mizan/"
+
+# The "browser" module only exists inside the web page (Brython).
+# If this file is run on the computer (for example in VS Code), open the website instead.
+try:
+    from browser import document, window
+except ImportError:
+    import webbrowser
+    print("This file is the code of the Mizan website. It runs inside the browser, not in the terminal.")
+    print("Opening the website:", WEBSITE)
+    print("To use Mizan in the terminal, run project.py")
+    webbrowser.open(WEBSITE)
+    raise SystemExit
+
+
+# ---------- The same functions as project.py ----------
+
+def split_salary(salary):
+    budget = {
+        "Needs": round(salary * 0.60, 2),
+        "Entertainment": round(salary * 0.25, 2),
+        "Savings": round(salary * 0.15, 2)
+    }
+    return budget
+
+
+def months_to_goal(goal, savings):
+    # ceil rounds up, so 4.2 months becomes 5 months
+    return math.ceil(goal / savings)
+
+
+def make_purchase(budget, purchases, item_name, price, item_type):
+    # Same checks as project.py, but the values come from the form, not input()
+    if item_type == "need":
+        category = "Needs"
+    else:
+        category = "Entertainment"
+
+    if price <= budget[category]:
+        budget[category] = round(budget[category] - price, 2)
+        purchases.append({"item": item_name, "price": price, "category": category})
+        return True, "Approved! " + category + " left: " + money(budget[category])
+    else:
+        return False, "Not enough budget (savings are protected)"
+
+
+# ---------- What the page remembers ----------
+
+PERCENT = {"Needs": 60, "Entertainment": 25, "Savings": 15}
+NOTE = {
+    "Needs": "Bills, food, rent and transport",
+    "Entertainment": "Outings, games and fun shopping",
+    "Savings": "Locked: no purchase can use it",
+}
+SAMPLE = {
+    "salary": 8000,
+    "goalAmount": 6000,
+    "purchases": [
+        {"item": "Groceries", "price": 350, "type": "need"},
+        {"item": "Gaming console", "price": 2500, "type": "want"},
+        {"item": "Cinema tickets", "price": 60, "type": "want"},
+    ],
+}
+
+salary = 0.0
+goal = 0.0
+tries = []          # every purchase the user checked, in order
+budget = {}         # money left in each category
+purchases = []      # only the approved purchases
+last_result = None  # (approved?, message, item, price, type) of the last check
+
+
+def rebuild():
+    # Work the month out again: split the salary, then check each purchase in order
+    global budget, purchases, last_result
+    budget = split_salary(salary)
+    purchases = []
+    last_result = None
+    for t in tries:
+        ok, message = make_purchase(budget, purchases, t["item"], t["price"], t["type"])
+        last_result = (ok, message, t["item"], t["price"], t["type"])
+
+
+def save():
+    data = json.dumps({"salary": salary, "goalAmount": goal, "purchases": tries})
+    window.mizanSaved = data
+    try:
+        window.localStorage.setItem("mizan-state", data)
+    except Exception:
+        pass
+
+
+def load():
+    global salary, goal, tries
+    text = getattr(window, "mizanBoot", None)
+    if not text:
+        try:
+            text = window.localStorage.getItem("mizan-state")
+        except Exception:
+            text = None
+    data = SAMPLE
+    if text:
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = SAMPLE
+
+    salary = number_or(data.get("salary"), SAMPLE["salary"])
+    goal = number_or(data.get("goalAmount"), SAMPLE["goalAmount"])
+    tries = []
+    for t in data.get("purchases") or []:
+        price = number_or(t.get("price"), 0)
+        if str(t.get("item", "")).strip() and price > 0 and t.get("type") in ("need", "want"):
+            tries.append({"item": str(t["item"]).strip(), "price": price, "type": t["type"]})
+
+
+def number_or(value, default):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return float(default)
+    if value > 0:
+        return value
+    return float(default)
+
+
+# ---------- Small helpers for the page ----------
+
+def money(amount):
+    if amount == int(amount):
+        return f"{int(amount):,} SAR"
+    return f"{amount:,.2f} SAR"
+
+
+def plain(amount):
+    # 8000.0 -> "8000" for the input boxes
+    if amount == int(amount):
+        return str(int(amount))
+    return str(amount)
+
+
+def element(element_id):
+    return document[element_id]
+
+
+def read_number(element_id):
+    try:
+        return float(element(element_id).value)
+    except ValueError:
+        return None
+
+
+def show_message(element_id, ok, title, text=""):
+    box = element(element_id)
+    box.className = "msg show " + ("ok" if ok else "bad")
+    box.innerHTML = "<strong>" + html.escape(title) + "</strong>" + html.escape(text)
+
+
+def hide_message(element_id):
+    element(element_id).className = "msg"
+
+
+# ---------- Drawing each part of the page ----------
+
+def show_budget():
+    start = split_salary(salary)
+    bar = ""
+    rows = ""
+    for category in start:
+        key = category.lower()
+        bar += f'<i class="{key}" style="width:{PERCENT[category]}%"></i>'
+        rows += (
+            f'<div class="cat"><span class="dot {key}"></span>'
+            f'<span><b>{category}</b> <em>{PERCENT[category]}%</em><small>{NOTE[category]}</small></span>'
+            f'<span class="amt">{money(start[category])}</span></div>'
+        )
+    element("split-salary").textContent = money(salary)
+    element("split-bar").innerHTML = bar
+    element("split-rows").innerHTML = rows
+
+
+def show_goal():
+    savings = budget["Savings"]
+    months = months_to_goal(goal, savings)
+    element("g-months").textContent = str(months)
+    element("g-word").textContent = "month" if months == 1 else "months"
+    exact = goal / savings
+    if exact == months:
+        element("g-sum").textContent = money(goal) + " ÷ " + money(savings) + " a month = exactly " + str(months)
+    else:
+        element("g-sum").textContent = (
+            money(goal) + " ÷ " + money(savings) + " a month = "
+            + f"{exact:.2f}" + ", rounded up to " + str(months)
+        )
+    if months > 12:
+        shown = list(range(1, 11)) + [months]
+    else:
+        shown = list(range(1, months + 1))
+    rows = ""
+    for month in shown:
+        saved = savings * month
+        width = min(saved / goal, 1) * 100
+        if month == months and months > 12:
+            rows += '<div class="gap">…</div>'
+        done = " done" if saved >= goal else ""
+        rows += (
+            f'<div class="mrow{done}"><span>Month {month}</span>'
+            f'<span class="track"><i style="width:{width:.1f}%"></i></span>'
+            f'<b>{money(round(saved, 2))}</b></div>'
+        )
+    element("g-rows").innerHTML = rows
+
+
+def show_purchases():
+    start = split_salary(salary)
+    rows = ""
+    for category in budget:
+        key = category.lower()
+        width = budget[category] / start[category] * 100
+        lock = ' <span class="lockword">locked</span>' if category == "Savings" else ""
+        rows += (
+            f'<div class="left"><div class="line"><b>{category}{lock}</b>'
+            f'<span>{money(budget[category])} of {money(start[category])}</span></div>'
+            f'<div class="track"><i class="{key}" style="width:{width:.1f}%"></i></div></div>'
+        )
+    element("p-left").innerHTML = rows
+
+    if last_result is None:
+        hide_message("m-buy")
+    else:
+        ok, message, item, price, item_type = last_result
+        detail = item + " · " + money(price) + " · " + item_type
+        if ok:
+            show_message("m-buy", True, message, detail)
+        else:
+            show_message("m-buy", False, message, detail)
+
+
+def show_summary():
+    spent = 0
+    for p in purchases:
+        spent += p["price"]
+    tiles = [
+        ("Salary", money(salary)),
+        ("Spent", money(round(spent, 2))),
+        ("Savings kept", money(budget["Savings"])),
+        ("Purchases made", str(len(purchases))),
+    ]
+    html_tiles = ""
+    for label, value in tiles:
+        html_tiles += f'<div class="tot"><span>{label}</span><b>{value}</b></div>'
+    element("s-tiles").innerHTML = html_tiles
+
+    if purchases:
+        items = ""
+        for p in purchases:
+            items += (
+                f'<li><span class="nm">{html.escape(p["item"])}</span>'
+                f'<span class="pr">{money(p["price"])}</span>'
+                f'<span class="meta">from {p["category"]}</span></li>'
+            )
+    else:
+        items = '<li class="empty">No purchases yet. Add one above.</li>'
+    element("s-items").innerHTML = items
+
+    left = ""
+    for category in budget:
+        left += f'<div class="cat"><span class="dot {category.lower()}"></span><b>{category}</b><span class="amt">{money(budget[category])}</span></div>'
+    element("s-left").innerHTML = left
+
+
+def show_all():
+    show_budget()
+    show_goal()
+    show_purchases()
+    show_summary()
+
+
+# ---------- What happens when the user clicks ----------
+
+def on_salary(event):
+    global salary
+    event.preventDefault()
+    value = read_number("salary")
+    if value is None or value <= 0:
+        show_message("m-salary", False, "Invalid salary, please try again")
+        return
+    hide_message("m-salary")
+    salary = value
+    rebuild()
+    save()
+    show_all()
+
+
+def on_goal(event):
+    global goal
+    event.preventDefault()
+    value = read_number("goal-amount")
+    if value is None or value <= 0:
+        show_message("m-goal", False, "Please enter a goal greater than 0")
+        return
+    hide_message("m-goal")
+    goal = value
+    save()
+    show_goal()
+
+
+def on_buy(event):
+    global last_result
+    event.preventDefault()
+    item_name = element("item").value.strip()
+    price = read_number("price")
+    item_type = document.select_one("input[name=type]:checked").value
+    if item_name == "":
+        show_message("m-buy", False, "Please type the item name")
+        return
+    if price is None or price <= 0:
+        show_message("m-buy", False, "Please type a price greater than 0")
+        return
+
+    tries.append({"item": item_name, "price": price, "type": item_type})
+    ok, message = make_purchase(budget, purchases, item_name, price, item_type)
+    last_result = (ok, message, item_name, price, item_type)
+    if ok:
+        element("item").value = ""
+        element("price").value = ""
+    save()
+    show_purchases()
+    show_summary()
+
+
+def on_new_month(event):
+    global tries
+    tries = []
+    rebuild()
+    save()
+    show_all()
+
+
+def bind(element_id, event_name, handler):
+    element(element_id).bind(event_name, handler)
+
+
+# ---------- Start ----------
+
+load()
+rebuild()
+save()
+element("salary").value = plain(salary)
+element("goal-amount").value = plain(goal)
+show_all()
+
+bind("f-salary", "submit", on_salary)
+bind("f-goal", "submit", on_goal)
+bind("f-buy", "submit", on_buy)
+bind("new-month", "click", on_new_month)
+
+# tell the page that Python is ready
+window.mizanStarted()
+</script>
+
+<script>
+{
+  // Starts Python (Brython) and runs our app.py code (the block above). All the page logic is in app.py.
+  const PY_URL = "https://cdn.jsdelivr.net/npm/brython@3.15.1/";
+  const $ = id => document.getElementById(id);
+  const FIELDS = ["salary", "goal-amount", "item", "price"];
+
+  const step = (done, text) => {
+    $("py-bar").style.width = Math.round(done / 3 * 100) + "%";
+    $("py-status").textContent = text;
+  };
+
+  const fail = () => {
+    document.body.classList.add("failed");
+    $("py-status").textContent = "Python could not load. Check your connection and reload.";
+  };
+
+  const loadScript = src => new Promise((ok, no) => {
+    const tag = document.createElement("script");
+    tag.src = src;
+    tag.onload = ok;
+    tag.onerror = no;
+    document.head.append(tag);
+  });
+
+  const readFields = () => {
+    const f = {};
+    for (const id of FIELDS) f[id] = $(id).value;
+    f.type = $("t-want").checked ? "want" : "need";
+    return f;
+  };
+
+  const restoreFields = f => {
+    if (!f) return;
+    for (const id of FIELDS) if (typeof f[id] === "string") $(id).value = f[id];
+    if (f.type === "want") $("t-want").checked = true;
+  };
+
+  const start = async data => {
+    data = data || {};
+    window.mizanBoot = typeof data.state === "string" ? data.state : undefined;
+    let started = false;
+    window.mizanStarted = () => { started = true; };
+    try {
+      step(0, "Loading Python (1 of 2)");
+      await loadScript(PY_URL + "brython.min.js");
+      step(1, "Loading Python (2 of 2)");
+      await loadScript(PY_URL + "brython_stdlib.js");
+      step(2, "Starting app.py");
+      // On a normal website app.py is read from its own file.
+      // Where it cannot be read (opened from a folder, or inside Claude) the copy in this page is used.
+      let source = $("app-py").textContent;
+      try {
+        const r = await fetch("app.py", { cache: "no-store" });
+        const text = r.ok ? await r.text() : "";
+        if (text.includes("def split_salary")) source = text;
+      } catch (e) {}
+      $("code").textContent = source;
+      __BRYTHON__.runPythonSource(source);
+      if (!started) throw new Error("app.py stopped before the end");
+      restoreFields(data.fields);
+      document.querySelectorAll("fieldset").forEach(f => { f.disabled = false; });
+      $("new-month").disabled = false;
+      document.body.classList.add("ready");
+      step(3, "Runs on Python");
+    } catch (e) {
+      console.error(e);
+      fail();
+    }
+  };
+
+  $("copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("code").textContent);
+      $("code-note").textContent = "Copied";
+    } catch (e) {
+      $("code-note").textContent = "Copy did not work here. Select the code and copy it.";
+    }
+  });
+
+  const hot = window.claude && window.claude.hot;
+  if (hot) hot.snapshot(() => ({ state: window.mizanSaved || null, fields: readFields() }));
+  if (hot && hot.ready) hot.ready(start); else start(hot && hot.data ? hot.data : {});
+}
+</script>
+</body>
+</html>
