@@ -24,7 +24,16 @@ Mizan splits a monthly salary with the 60 / 25 / 15 rule:
 | `index.html` | The page: layout and design. It loads Python in the browser with [Brython](https://brython.info) and runs `app.py` |
 
 `app.py` uses the same rules and functions (`split_salary()`, `months_to_goal()`) as our terminal program `project.py`.
-It needs a web browser: run on a computer (for example in VS Code) it only opens the website.
+
+## Run it on your computer
+
+1. Put `index.html` and `app.py` in the same folder (`app.py` can have another name, for example `front_End.py`).
+2. Run the Python file: `python app.py` (or press Run in VS Code).
+3. Python starts a small web server and opens the website at `http://localhost:8000` in your browser.
+   The page runs the Python file from your folder, so a change in the file shows after you reload the page.
+4. Press `Ctrl+C` in the terminal to stop it.
+
+Brython is loaded from the internet, so the computer needs a connection.
 
 ## Tools
 

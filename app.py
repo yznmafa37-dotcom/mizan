@@ -9,15 +9,35 @@ import html
 WEBSITE = "https://yznmafa37-dotcom.github.io/mizan/"
 
 # The "browser" module only exists inside the web page (Brython).
-# If this file is run on the computer (for example in VS Code), open the website instead.
+# If this file is run on the computer (for example in VS Code), Python starts the website.
 try:
     from browser import document, window
 except ImportError:
+    import os
     import webbrowser
-    print("This file is the code of the Mizan website. It runs inside the browser, not in the terminal.")
-    print("Opening the website:", WEBSITE)
-    print("To use Mizan in the terminal, run project.py")
-    webbrowser.open(WEBSITE)
+    import http.server
+
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))  # work in the folder of this file
+    if not os.path.exists("index.html"):
+        print("index.html is not in this folder, so the online website will open:", WEBSITE)
+        webbrowser.open(WEBSITE)
+        raise SystemExit
+
+    address = "http://localhost:8000/index.html?code=" + os.path.basename(__file__)
+    try:
+        server = http.server.ThreadingHTTPServer(("localhost", 8000), http.server.SimpleHTTPRequestHandler)
+    except OSError:
+        print("Mizan is already running. Opening it:", address)
+        webbrowser.open(address)
+        raise SystemExit
+
+    print("Mizan is running on your computer:", address)
+    print("Press Ctrl+C here to stop it.")
+    webbrowser.open(address)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("Mizan stopped.")
     raise SystemExit
 
 
